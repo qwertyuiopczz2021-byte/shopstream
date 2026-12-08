@@ -108,6 +108,7 @@ docker compose down -v
 | Store | the catalogue from search-service, with the search box, category filter and price window |
 | Cart | the cart from cart-service, quantities editable, checkout, and what happened to the order |
 | Orders | one order by id, its status and its lines, live while it is `PENDING` |
+| Admin | a form that creates a product, and the catalogue read straight from product-service |
 
 The page is served by nginx as four static files, and nginx forwards nothing: the page calls
 `/api/products`, `/api/orders`, `/api/carts` and `/api/search` on its own origin, and **api-gateway**
@@ -124,6 +125,15 @@ The page is bilingual: every string comes from one dictionary in `app.js`, the s
 `data-i18n` keys, and switching language re-renders whatever is on screen instead of reloading. The
 choice is remembered in `localStorage`, the first visit follows `navigator.language`, and `?lang=zh`
 /`?lang=en` overrides both — handy when the same laptop has to show the demo to two audiences.
+
+The Admin view is the one screen a customer would not see. It exists because a product has to be created
+somewhere: the assignment specifies the product API, not an administration front end, so this tab is a
+thin form over `POST /api/products` plus a table over `GET /api/products` and `DELETE /api/products/{id}`.
+Creating a product there is also the shortest visible proof of Step 3 — the row appears in the store a
+second later, because the write went to MySQL, the event went to `product-events`, and search-service
+indexed it.
+
+![Creating a product from the admin view](docs/screenshots/admin.png)
 
 ![The cart](docs/screenshots/cart.png)
 

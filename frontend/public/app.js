@@ -10,6 +10,7 @@ const I18N = {
     nav_store: "Store",
     nav_cart: "Cart",
     nav_orders: "Orders",
+    nav_admin: "Admin",
     signed_in: "signed in as",
 
     search_ph: "Search the catalogue — name or description",
@@ -68,12 +69,37 @@ const I18N = {
     status_PENDING: "PENDING",
     status_CONFIRMED: "CONFIRMED",
     status_REJECTED: "REJECTED",
+
+    admin_title: "Add a product",
+    admin_note: "This form posts to <code>POST /api/products</code>. The product is written to MySQL, <code>ProductCreated</code> is published on <code>product-events</code>, and search-service indexes it — which is why it shows up in the store a second later.",
+    f_name: "name",
+    f_category: "category",
+    f_price: "price",
+    f_stock: "stock",
+    f_description: "description",
+    ph_name: "Mechanical keyboard",
+    ph_category: "peripherals",
+    ph_description: "75% layout, brown switches",
+    btn_create: "Create product",
+    btn_remove: "Remove",
+    admin_created: "Created <strong>{name}</strong> as product #{id}. Open the store — it should be there within a second.",
+    admin_removed: "Removed product #{id}. The index drops it as soon as ProductDeleted is consumed.",
+    admin_required: "Name, category and a price above zero are required",
+    admin_confirm: "Remove product #{id}?",
+    admin_unavailable: "The catalogue is unavailable: {msg}",
+    admin_list_title: "The catalogue, read from product-service (not from the search index)",
+    col_id: "id",
+    col_name: "name",
+    col_category: "category",
+    col_price: "price",
+    col_stock: "stock",
   },
   zh: {
     brand_tag: "演示店铺",
     nav_store: "商店",
     nav_cart: "购物车",
     nav_orders: "订单",
+    nav_admin: "后台",
     signed_in: "当前用户",
 
     search_ph: "搜索商品 —— 名称或描述",
@@ -132,6 +158,30 @@ const I18N = {
     status_PENDING: "待确认 PENDING",
     status_CONFIRMED: "已确认 CONFIRMED",
     status_REJECTED: "已拒绝 REJECTED",
+
+    admin_title: "新增商品",
+    admin_note: "这个表单直接调用 <code>POST /api/products</code>：商品写进 MySQL，<code>ProductCreated</code> 发到 <code>product-events</code>，search-service 建立索引——所以一秒后商店里就能看到它。",
+    f_name: "名称",
+    f_category: "分类",
+    f_price: "价格",
+    f_stock: "库存",
+    f_description: "描述",
+    ph_name: "机械键盘",
+    ph_category: "peripherals",
+    ph_description: "75% 布局，棕轴",
+    btn_create: "创建商品",
+    btn_remove: "删除",
+    admin_created: "已创建 <strong>{name}</strong>，商品编号 #{id}。去商店看看，一秒内应该就出现了。",
+    admin_removed: "已删除商品 #{id}。ProductDeleted 被消费后索引里也会消失。",
+    admin_required: "名称、分类、以及大于 0 的价格都是必填",
+    admin_confirm: "确定删除商品 #{id}？",
+    admin_unavailable: "商品目录暂时不可用：{msg}",
+    admin_list_title: "商品目录：直接读 product-service，不是搜索索引",
+    col_id: "id",
+    col_name: "名称",
+    col_category: "分类",
+    col_price: "价格",
+    col_stock: "库存",
   },
 };
 
@@ -185,6 +235,7 @@ function applyStatic() {
   $("lang").textContent = state.lang === "zh" ? "English" : "中文";
   $("cart-note").innerHTML = t("cart_note", { key: "carts:" + state.user });
   $("orders-note").innerHTML = t("orders_note");
+  $("admin-note").innerHTML = t("admin_note");
 }
 
 function setLang(lang) {
@@ -194,6 +245,7 @@ function setLang(lang) {
   fillCategories();
   if (!$("view-store").classList.contains("hidden")) loadCatalogue();
   if (!$("view-cart").classList.contains("hidden")) loadCart();
+  if (!$("view-admin").classList.contains("hidden")) loadAdmin();
   renderRecent();
   if (state.lastOrder) renderOrder(state.lastOrder);
   else if ($("order-id").value) trackOrder(Number($("order-id").value), false);
@@ -208,6 +260,7 @@ function setView(name) {
   for (const tab of document.querySelectorAll(".tab")) tab.classList.toggle("active", tab.dataset.view === name);
   if (name === "cart") loadCart();
   if (name === "orders") renderRecent();
+  if (name === "admin") loadAdmin();
 }
 
 /* ---------------- catalogue ---------------- */
@@ -492,6 +545,84 @@ async function trackOrder(id, scroll) {
   }
 }
 
+/* ---------------- admin ---------------- */
+
+function adminBanner(kind, html) {
+  const el = $("admin-banner");
+  el.className = "banner " + kind;
+  el.innerHTML = html;
+  el.classList.remove("hidden");
+}
+
+async function loadAdmin() {
+  try {
+    const products = await api("/api/products");
+    for (const p of products) state.products.set(p.id, p);
+    $("admin-rows").innerHTML = products.map((p) => `
+      <div class="admin-row">
+        <span class="pid">#${p.id}</span>
+        <span class="pname">${esc(p.name)}</span>
+        <span>${esc(p.category)}</span>
+        <span>${money(p.price)}</span>
+        <span>${p.stock}</span>
+        <button class="ghost danger" data-id="${p.id}">${esc(t("btn_remove"))}</button>
+      </div>`).join("");
+    for (const btn of $("admin-rows").querySelectorAll("button")) {
+      btn.onclick = () => removeProduct(Number(btn.dataset.id), btn);
+    }
+    $("category-list").innerHTML = [...new Set(products.map((p) => p.category))]
+      .sort().map((c) => '<option value="' + esc(c) + '"></option>').join("");
+  } catch (err) {
+    adminBanner("bad", esc(t("admin_unavailable", { msg: err.message })));
+  }
+}
+
+async function createProduct() {
+  const btn = $("create-product");
+  const body = {
+    name: $("new-name").value.trim(),
+    description: $("new-description").value.trim(),
+    category: $("new-category").value.trim(),
+    price: Number($("new-price").value),
+    stock: Math.max(0, Math.trunc(Number($("new-stock").value) || 0)),
+  };
+  if (!body.name || !body.category || !(body.price > 0)) {
+    toast(t("admin_required"), true);
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const created = await api("/api/products", { method: "POST", body: JSON.stringify(body) });
+    state.products.set(created.id, created);
+    if (created.category) state.categories.add(created.category);
+    fillCategories();
+    adminBanner("ok", t("admin_created", { name: esc(created.name), id: created.id }));
+    $("new-name").value = "";
+    $("new-description").value = "";
+    await loadAdmin();
+    await loadCatalogue();
+  } catch (err) {
+    adminBanner("bad", esc(err.message));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function removeProduct(id, btn) {
+  if (!window.confirm(t("admin_confirm", { id }))) return;
+  btn.disabled = true;
+  try {
+    await api("/api/products/" + id, { method: "DELETE" });
+    state.products.delete(id);
+    adminBanner("ok", esc(t("admin_removed", { id })));
+    await loadAdmin();
+    await loadCatalogue();
+  } catch (err) {
+    adminBanner("bad", esc(err.message));
+    btn.disabled = false;
+  }
+}
+
 /* ---------------- wiring ---------------- */
 
 $("user-id").value = state.user;
@@ -514,6 +645,7 @@ $("reset").onclick = () => {
 $("q").onkeydown = (e) => { if (e.key === "Enter") loadCatalogue(); };
 $("category").onchange = loadCatalogue;
 $("clear-cart").onclick = clearCart;
+$("create-product").onclick = createProduct;
 $("checkout").onclick = checkout;
 $("track").onclick = () => {
   const id = Number($("order-id").value);
@@ -533,7 +665,7 @@ fillCategories();
 
 // #cart, #orders and #orders/7 are real links: a refresh (or a demo script) lands on the same view.
 const [initialView, initialId] = location.hash.slice(1).split("/");
-if (["store", "cart", "orders"].includes(initialView)) setView(initialView);
+if (["store", "cart", "orders", "admin"].includes(initialView)) setView(initialView);
 if (initialView === "orders" && Number(initialId) > 0) trackOrder(Number(initialId), false);
 
 loadCatalogue();

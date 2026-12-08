@@ -15,6 +15,7 @@
     <button class="tab active" data-view="store" data-i18n="nav_store"></button>
     <button class="tab" data-view="cart"><span data-i18n="nav_cart"></span><span id="cart-count" class="pill">0</span></button>
     <button class="tab" data-view="orders" data-i18n="nav_orders"></button>
+    <button class="tab" data-view="admin" data-i18n="nav_admin"></button>
   </nav>
 
   <label class="user"><span data-i18n="signed_in"></span><input id="user-id" value="guest" autocomplete="off" spellcheck="false"></label>
@@ -70,6 +71,40 @@
 
     <h3 class="recent-title" data-i18n="recent_title"></h3>
     <div id="recent" class="recent"></div>
+  </section>
+
+  <section id="view-admin" class="view hidden">
+    <h2 data-i18n="admin_title"></h2>
+    <p id="admin-note" class="muted"></p>
+
+    <div id="admin-banner" class="banner ok hidden"></div>
+
+    <div class="form-card">
+      <div class="form-grid">
+        <label class="wide"><span data-i18n="f_name"></span>
+          <input id="new-name" data-i18n-ph="ph_name" autocomplete="off"></label>
+        <label><span data-i18n="f_category"></span>
+          <input id="new-category" data-i18n-ph="ph_category" list="category-list" autocomplete="off">
+          <datalist id="category-list"></datalist></label>
+        <label><span data-i18n="f_price"></span>
+          <input id="new-price" type="number" min="0" step="0.01" value="9.90"></label>
+        <label><span data-i18n="f_stock"></span>
+          <input id="new-stock" type="number" min="0" step="1" value="25"></label>
+        <label class="wide"><span data-i18n="f_description"></span>
+          <input id="new-description" data-i18n-ph="ph_description" autocomplete="off"></label>
+      </div>
+      <div class="form-actions">
+        <button id="create-product" class="primary big" data-i18n="btn_create"></button>
+      </div>
+    </div>
+
+    <h3 data-i18n="admin_list_title"></h3>
+    <div class="cart-table">
+      <div class="cart-head admin-head">
+        <span data-i18n="col_id"></span><span data-i18n="col_name"></span><span data-i18n="col_category"></span><span data-i18n="col_price"></span><span data-i18n="col_stock"></span><span></span>
+      </div>
+      <div id="admin-rows"></div>
+    </div>
   </section>
 
 </main>

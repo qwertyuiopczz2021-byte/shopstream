@@ -488,6 +488,37 @@ tag did not change, leaves the old container serving the old files. `--force-rec
 cheap proof is comparing the served file with the source:
 `(Get-FileHash $tmp).Hash -eq (Get-FileHash frontend\public\app.js).Hash`.
 
+### 7.6 An admin view, added after the report
+
+The storefront has always been the customer's view, so there was nowhere to create a product: the
+assignment only specifies the product API. For the live demonstration on 9 December the examiner asks the
+student to add a product *in the application*, so a fourth tab was added - a form over `POST /api/products`
+and a table over `GET /api/products` and `DELETE /api/products/{id}`.
+
+**Why a table that reads `/api/products` rather than `/api/search`.** The two numbers should agree, and
+when they do not, the disagreement is the interesting part: the table shows the source of truth, the store
+shows the index. Creating a product here is therefore a visible proof of Step 3 - the row is in the table
+immediately, and in the store about a second later, once `ProductCreated` has been consumed.
+
+**How it fits the existing page.** No build step, no framework, no new file: one more `.tab` with
+`data-view="admin"` joins the nav loop, `setView()` gains one line to load the table, `#admin` becomes a
+real URL like `#cart`, and every string goes through the same `t()` dictionary. The form reuses the one
+`api()` helper, so a 400 from bean validation arrives as the `ProblemDetail` message the checkout banner
+already knows how to show.
+
+**Pitfall.** Comparing the served file with the source through `Invoke-WebRequest` content hashing gives a
+false mismatch on any file with non-ASCII text, because the string is decoded and re-encoded on the way
+through. `-OutFile` then `Get-FileHash` on both files is the honest comparison:
+
+```powershell
+Invoke-WebRequest http://localhost:8080/app.js -UseBasicParsing -OutFile .tmp\served.js
+(Get-FileHash .tmp\served.js).Hash -eq (Get-FileHash frontend\public\app.js).Hash   # True
+```
+
+**Verified.** A headless Edge run filled the form and clicked the button: product #17 "Demo mug" was
+created, the success banner named it, the table grew to 9 rows, and the store listed it 2.5 seconds later.
+Deleting it through the same page returned both counts to 8.
+
 ---
 
 ## 8. Step 5 — Spring Cloud
